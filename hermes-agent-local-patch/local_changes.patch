@@ -1,0 +1,252 @@
+diff --git a/agent/model_metadata.py b/agent/model_metadata.py
+index b885934b43..ae29a70db3 100644
+--- a/agent/model_metadata.py
++++ b/agent/model_metadata.py
+@@ -10,6 +10,7 @@ import ipaddress
+ import json
+ import logging
+ import re
++import socket
+ import time
+ from pathlib import Path
+ from typing import Any, Callable, Dict, List, Optional, Tuple
+@@ -117,13 +118,55 @@ def _endpoint_host_key(base_url: str) -> Optional[str]:
+ 
+ 
+ def _note_endpoint_blackholed(base_url: str) -> None:
+-    """Record that a probe to ``base_url`` timed out during TCP connect."""
++    """Record that a probe to ``base_url`` timed out during TCP connect.
++
++    A wake proxy (vllm-wake-proxy et al.) ACCEPTS the TCP connection, then stalls
++    until real request bytes arrive — which is indistinguishable, from the client
++    side, from a network blackhole, but a bare connect sends no bytes and therefore
++    wakes nothing. When the origin is TCP-reachable (a live listener) the stall came
++    from such a proxy, not a dead network: recording a host-wide blackhole there
++    would blind every probe path (they skip the endpoint entirely) so even the
++    down-memo in _memo_local_probe could never record a verdict — the endpoint stays
++    permanently cold and every bypass path re-probes it (observed: a stopped vLLM
++    re-launched every ~10 minutes by context-length probes). Skip the note and let
++    the TCP-only verdict in _local_endpoint_is_down cache the state instead.
++    """
++    if _endpoint_is_up_now(base_url):
++        logger.debug("Endpoint %s stalled on a live TCP listener (wake proxy?) — "
++                     "skipping host-wide blackhole; down-verdict caches will cover it",
++                     _endpoint_host_key(base_url))
++        return
+     key = _endpoint_host_key(base_url)
+     if key is not None:
+         _endpoint_blackhole_cache[key] = time.monotonic()
+         logger.debug("Endpoint %s timed out connecting — skipping further probes for %.0fs", key, _ENDPOINT_BLACKHOLE_TTL_SECONDS)
+ 
+ 
++def _endpoint_is_up_now(base_url: str) -> bool:
++    """TCP-only reachability verdict for ``base_url``'s exact host:port (connect succeeded).
++
++    No bytes are sent, so this never trips a wake proxy (see _local_endpoint_is_down);
++    it distinguishes 'nothing listens / route dead' (refused, or a test-fence refused
++    lookup → False) from 'a live listener answers SYN but the HTTP layer stalls' (→ True).
++    A connect that TIMES OUT stays an OSError: dead-but-routable is still not a listener,
++    so it does not suppress the blackhole either.
++    """
++    try:
++        parsed = _parse_base_url(base_url)
++        host = (parsed.hostname or "") if parsed is not None else ""
++        if not host:
++            return False
++        port = _server_root_port(parsed, host)
++        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
++        try:
++            sock.settimeout(1.0)
++            return not sock.connect_ex((host, port))
++        finally:
++            sock.close()
++    except (OSError, ValueError):
++        return False
++
++
+ def _endpoint_blackholed(base_url: str) -> bool:
+     """True if a recent probe to ``base_url`` timed out during TCP connect (cache lookup only)."""
+     if _ENDPOINT_BLACKHOLE_TTL_SECONDS <= 0:
+@@ -283,6 +326,11 @@ MINIMUM_CONTEXT_LENGTH = 64_000
+ # In-process (model, base_url) -> (result, monotonic_ts) memo for local probes: one
+ # startup resolves the same model several times (banner, /model, compressor). Never persisted.
+ _LOCAL_CTX_PROBE_TTL_SECONDS = 30.0
++# TTL for a DOWN verdict on a local probe endpoint (connect refused/timeout, never an
++# answered-but-broken server — see _memo_local_probe). Long enough that a stopped vLLM behind a
++# wake proxy is not re-poked (and re-woken) by every context-length probe during a chat, short
++# enough that a manually restarted container is adopted within a couple of minutes.
++_LOCAL_CTX_PROBE_DOWN_TTL_SECONDS = 120.0
+ _LOCAL_CTX_PROBE_CACHE: dict[tuple, tuple] = {}
+ # In-process (model, region) -> monotonic_ts memo of a FAILED Bedrock context probe. That probe pads
+ # prompts of 1.3M/2.2M tokens and attempts up to two converse calls (agent/bedrock_adapter.py
+@@ -1460,16 +1508,38 @@ def query_ollama_supports_vision(model: str, base_url: str, api_key: str = "") -
+     return None
+ 
+ 
+-def _memo_local_probe(cache_key: tuple, probe: Callable[[], Optional[int]]) -> Optional[int]:
+-    """Short-TTL, positive-only memo of a local probe (see _LOCAL_CTX_PROBE_CACHE): a failure during
+-    a startup race must not suppress the retry once the server is up, so only truthy results memoize."""
++def _memo_local_probe(cache_key: tuple, probe: Callable[[], Optional[int]], *,
++                      down: Optional[Callable[[], bool]] = None) -> Optional[int]:
++    """Short-TTL memo of a local probe (see _LOCAL_CTX_PROBE_CACHE).
++
++    Positive results always memoize. Negative results memoize ONLY when ``down()`` — called after
++    the probe — reports the endpoint genuinely down (connect refused/timeout): without it a
++    positive-only cache re-fires on every call, and behind a wake proxy (vllm-wake-proxy et al.)
++    each re-probe's first byte WAKES the stopped container the probe was probing. With a down
++    verdict the memo short-circuits for ``_LOCAL_CTX_PROBE_DOWN_TTL_SECONDS`` so one cold model
++    stops being started by context-length probes on every turn / picker open. Answered-but-broken
++    servers (HTTP error, not a connect failure) stay retryable — the startup-race behaviour the
++    positive-only cache existed for is preserved for anything that still answers the port.
++    ``down()`` runs OUTSIDE the lock so a real DNS/connect check cannot serialize every local
++    probe in the process.
++    """
+     now = time.monotonic()
+     cached = _LOCAL_CTX_PROBE_CACHE.get(cache_key)
+-    if cached is not None and (now - cached[1]) < _LOCAL_CTX_PROBE_TTL_SECONDS:
+-        return cached[0]
++    if cached is not None:
++        value, ts, is_down = cached
++        limit = _LOCAL_CTX_PROBE_DOWN_TTL_SECONDS if is_down else _LOCAL_CTX_PROBE_TTL_SECONDS
++        if (now - ts) < limit:
++            return value
+     result = probe()
+     if result:
+-        _LOCAL_CTX_PROBE_CACHE[cache_key] = (result, now)
++        _LOCAL_CTX_PROBE_CACHE[cache_key] = (result, now, False)
++    elif down is not None:
++        try:
++            endpoint_down = bool(down())
++        except Exception:
++            endpoint_down = False
++        if endpoint_down:
++            _LOCAL_CTX_PROBE_CACHE[cache_key] = (None, now, True)
+     return result
+ 
+ 
+@@ -1541,9 +1611,48 @@ def _model_name_suggests_stale_32k_underreport(model: str) -> bool:
+     return _model_name_suggests_kimi(model) or _model_name_suggests_minimax(model)
+ 
+ 
++def _local_endpoint_is_down(base_url: str) -> bool:
++    """True when nothing answers ``base_url``'s host:port (a stopped vLLM behind a wake proxy).
++
++    A TCP connect sends no bytes, so this never trips a wake proxy on its own. Used by
++    _memo_local_probe to distinguish "down" (safe to memoize the miss; re-probing each call would
++    poke the wake proxy into loading a model nobody chose) from "answered but no context data"
++    (must stay retryable so a starting server and a fixed misconfiguration recover fast).
++    """
++    import socket
++    try:
++        parsed = _parse_base_url(base_url)
++        host = (parsed.hostname or "") if parsed is not None else ""
++        if not host:
++            return False
++        # Mirror the probe's own view of the port: the HTTP client reaches base_url as given
++        # (vLLM/Ollama bind non-default ports), so the verdict must use the same origin.
++        port = _server_root_port(parsed, host)
++        with socket.create_connection((host, port), timeout=1.0):
++            return False
++    except (OSError, ValueError):
++        return True
++
++
++def _server_root_port(parsed, host: str) -> int:
++    """The port _server_root()-style probing reaches: explicit port, else scheme default."""
++    if parsed.port:
++        return parsed.port
++    return 443 if (parsed.scheme or "").lower() == "https" else 80
++
++
+ def _query_local_context_length(model: str, base_url: str, api_key: str = "") -> Optional[int]:
+-    """Local-server context probe, short-TTL cached (see _LOCAL_CTX_PROBE_CACHE)."""
+-    return _memo_local_probe((_strip_provider_prefix(model), base_url.rstrip("/")), lambda: _query_local_context_length_uncached(model, base_url, api_key=api_key))
++    """Local-server context probe, short-TTL cached (see _LOCAL_CTX_PROBE_CACHE). Down verdicts
++    memoize too (down=): each re-probe sends the first bytes a wake proxy treats as traffic.
++    The down verdict must be keyed on the SAME origin _query_local_context_length_uncached
++    probes — its server-root form (IPv4-resolved, /v1 stripped) — so localhost and 127.0.0.1
++    share one verdict and one cache entry, exactly like the waterfall above."""
++    probe_target = _server_root(base_url)
++
++    return _memo_local_probe(
++        (_strip_provider_prefix(model), base_url.rstrip("/")),
++        lambda: _query_local_context_length_uncached(model, base_url, api_key=api_key),
++        down=lambda: _local_endpoint_is_down(probe_target))
+ 
+ 
+ def _positive_int(value: Any) -> Optional[int]:
+diff --git a/tests/agent/test_endpoint_blackhole.py b/tests/agent/test_endpoint_blackhole.py
+index bf12dc32d4..39effb09e6 100644
+--- a/tests/agent/test_endpoint_blackhole.py
++++ b/tests/agent/test_endpoint_blackhole.py
+@@ -207,6 +207,27 @@ class TestQueryOllamaApiShowBlackhole:
+ 
+         assert _endpoint_blackholed(self.URL) is False
+ 
++    def test_live_listener_does_not_blackhole(self):
++        """A wake proxy accepts the TCP connection then stalls — indistinguishable from a
++        connect timeout at the HTTP layer, but a bare connect proves a live listener, and a
++        host-wide blackhole there permanently blinds the down-verdict caches (observed:
++        stopped vLLM re-launched every ~10 min by context-length probes)."""
++        from agent.model_metadata import _endpoint_blackholed, _note_endpoint_blackholed
++
++        with patch("agent.model_metadata._endpoint_is_up_now", return_value=True):
++            _note_endpoint_blackholed(self.URL)
++
++        assert _endpoint_blackholed(self.URL) is False
++
++    def test_refused_listener_still_blackholes(self):
++        """Nothing listening (true dead endpoint) keeps the original behavior."""
++        from agent.model_metadata import _endpoint_blackholed, _note_endpoint_blackholed
++
++        with patch("agent.model_metadata._endpoint_is_up_now", return_value=False):
++            _note_endpoint_blackholed(self.URL)
++
++        assert _endpoint_blackholed(self.URL) is True
++
+ class TestQueryLocalContextLengthBlackhole:
+     URL = "http://10.0.0.9:30080/v1"
+ 
+diff --git a/tests/agent/test_model_metadata_cache.py b/tests/agent/test_model_metadata_cache.py
+index cfd71a942a..a60a35c558 100644
+--- a/tests/agent/test_model_metadata_cache.py
++++ b/tests/agent/test_model_metadata_cache.py
+@@ -60,8 +60,9 @@ def test_invalidation_evicts_in_process_probe_caches_when_the_lock_is_unavailabl
+     from hermes_constants import hermes_home_key
+ 
+     base_url = "https://a.example/v1"
+-    mm._LOCAL_CTX_PROBE_CACHE[("model-a", base_url)] = (200_000, 0.0)
+-    mm._LOCAL_CTX_PROBE_CACHE[("ollama_show", "model-a", base_url)] = (200_000, 0.0)
++    # 3-tuple (value, ts, is_down) — the shape _memo_local_probe writes.
++    mm._LOCAL_CTX_PROBE_CACHE[("model-a", base_url)] = (200_000, 0.0, False)
++    mm._LOCAL_CTX_PROBE_CACHE[("ollama_show", "model-a", base_url)] = (200_000, 0.0, False)
+     mm._BEDROCK_PROBE_FAILURE_CACHE[(hermes_home_key(), base_url, "model-a", "us-east-1")] = 0.0
+ 
+     @contextlib.contextmanager
+diff --git a/tests/agent/test_model_metadata_local_ctx.py b/tests/agent/test_model_metadata_local_ctx.py
+index 23fe388856..5a959ad050 100644
+--- a/tests/agent/test_model_metadata_local_ctx.py
++++ b/tests/agent/test_model_metadata_local_ctx.py
+@@ -878,8 +878,10 @@ class TestLocalContextProbeTTLCache:
+ 
+ 
+     def test_none_result_not_cached(self):
+-        """A failed probe (None) must NOT be memoized — a retry within the TTL
+-        window must re-probe so a server that comes up mid-startup is caught."""
++        """A failed probe on an ANSWERED server (None) must NOT be memoized — a retry
++        within the TTL window must re-probe so a server that comes up mid-startup is
++        caught. (A genuinely down endpoint takes the separate down-memo path; see
++        tests/agent/test_cold_endpoint_probe_suppression.py.)"""
+         from agent.model_metadata import _query_local_context_length
+ 
+         # First probe: server unreachable -> detect returns None, all queries miss -> None.
+@@ -891,7 +893,8 @@ class TestLocalContextProbeTTLCache:
+         client_mock.get.return_value = fail_resp
+ 
+         with patch("agent.model_metadata.detect_local_server_type", return_value=None) as detect, \
+-             patch("httpx.Client", return_value=client_mock):
++             patch("httpx.Client", return_value=client_mock), \
++             patch("socket.create_connection"):  # port answers -> miss is retryable, not "down"
+             first = _query_local_context_length("m", "http://localhost:11434/v1")
+             # Retry within TTL must re-probe (None was not cached).
+             second = _query_local_context_length("m", "http://localhost:11434/v1")
