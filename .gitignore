@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.log
+.venv/
+state/
+.env
+*.token
+.vscode/
+build/
+build_agent/
+managed_components/

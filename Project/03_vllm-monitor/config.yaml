@@ -1,0 +1,60 @@
+# vllm-monitor config — AI TOP Atom (DGX Spark, GB10)
+# Created: 2026-12-02
+# Updated: 2026-12-04 — split from vllm-monitor (wake proxy → vllm-wake-proxy)
+# R&R: LAN status dashboard + manual Load/Unload. Does NOT wake models.
+
+host: 0.0.0.0
+port: 5002
+
+sample_interval_sec: 2     # system sampling (CPU/GPU/RAM/Storage)
+live_token_poll_sec: 5     # vLLM server polling interval (x). Full poll every 2x.
+profile_poll_sec: 5        # hermes profile watch (info panel)
+history_points: 1800       # trend ring buffer (1h @ 2s)
+hang_threshold_sec: 30     # busy + no token growth → "possibly frozen"
+stale_threshold_sec: 8
+docker_timeout_sec: 30
+http_timeout_sec: 6
+log_level: INFO
+log_max_bytes: 1048576
+log_backup_count: 3
+speed_test:
+  enabled: true
+  max_tokens: 128
+  timeout_sec: 180
+  secret: ""
+hermes_home: /home/joons/.hermes
+
+# port         = public (clients: Hermes/Cherry) — used for display only
+#                (actual wake is handled by vllm-wake-proxy service)
+# backend_port = real vLLM bind (127.0.0.1) — used for HTTP probes
+servers:
+  - port: 8000
+    backend_port: 8100
+    label: qwen3.8-27b
+    model: nvidia/Qwen3.8-27B-NVFP4
+    container: vllm-spark-128gb-qwen38-27b
+    launch: ~/scripts/sync-vllm-spark-128gb-qwen38-27b.sh
+  - port: 8001
+    backend_port: 8102
+    label: qwen3.8-27b-fp8
+    model: Qwen/Qwen3.8-27B-FP8
+    container: vllm-spark-128gb-qwen38-fp8
+    launch: ~/scripts/sync-vllm-spark-128gb-qwen38-fp8.sh
+  - port: 8002
+    backend_port: 8101
+    label: gemma4-e4b
+    model: google/gemma-4-E4B-it
+    container: vllm-spark-128gb-gemma4-e4b
+    launch: ~/scripts/sync-vllm-spark-128gb-gemma4-e4b.sh
+  - port: 8003
+    backend_port: 8103
+    label: qwen3.8-flash-next
+    model: nvidia/Qwen3.8-Flash-Next-FP4-Local
+    container: vllm-spark-128gb-qwen38-flash-next
+    launch: ~/scripts/sync-vllm-spark-128gb-qwen38-flash-next.sh
+  - port: 8004
+    backend_port: 8104
+    label: qwen4-35b-a3b-fp8
+    model: Qwen/Qwen4-35B-A3B-FP8
+    container: vllm-spark-128gb-qwen4-35b
+    launch: ~/scripts/sync-vllm-spark-128gb-qwen4-35b.sh

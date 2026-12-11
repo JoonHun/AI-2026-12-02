@@ -1,0 +1,10 @@
+{
+  "style": "Korean male vocals, symphonic metal ballad, full string orchestra, brass swells, timpani, choir pads, clean arpeggiated electric guitar, emotional crescendo, cinematic epic atmosphere, 84 BPM, complete song",
+  "lyrics": "[Verse]\n이른 아침에 잠에서 깨어\n너를 바라볼 수 있다면\n물안개 피는 강가에 서서\n작은 미소로 너를 부르리\n\n[Pre-Chorus]\n하루를 살아도 행복할 수 있다면\n나는 그 길을 택하고 싶다\n세상이 우리를 힘들게 하여도\n우리 둘은 변하지 않아\n\n[Chorus]\n너를 사랑하기에 저 하늘 끝에\n마지막 남은 진실 하나로\n오래 두어도 진정 변하지 않는\n사랑으로 남게 해주오\n\n[Verse]\n내가 아플 때보다 네가 아파할 때가\n내 가슴을 철들게 했고\n너의 사랑 앞에 나는 옷을 벗었다\n거짓의 옷을 벗어 버렸다\n\n[Chorus]\n너를 사랑하기에 저 하늘 끝에\n마지막 남은 진실 하나로\n오래 두어도 진정 변하지 않는\n사랑으로 남게 해주오\n\n[Outro]\n사랑으로 남게 해주오\n\n[inst]\n\nBridge - Guitar Solo\nFull orchestra swells timpani rolls choir swells strings tremolo\nepic emotional climax key change modulation soaring guitar\n[verse]\nI will love you till the end\nEvery broken road we mend\nWhen the world lets go of me\nStill I'm holding you so tenderly\n[chorus]\nI will find you in the dark\nCarry you against my heart\nFor the sake of love I'll stay\nWalk through fire walk through pain\n[inst]\nEpic orchestral finale timpani choir strings brass\nFor the sake of love",
+  "duration": 255,
+  "lm_seed": 12345,
+  "seed": 12346,
+  "synth_batch_size": 1,
+  "mp3_bitrate": 192,
+  "title": "사랑을 위하여 (orchestral)"
+}

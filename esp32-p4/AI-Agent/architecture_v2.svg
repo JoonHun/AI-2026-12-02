@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000">
+  <defs>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#333"/>
+    </marker>
+    <marker id="arrowhead-orange" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#ff9f43"/>
+    </marker>
+    <marker id="arrowhead-purple" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#a29bfe"/>
+    </marker>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="1600" height="1000" fill="#f8f9fa"/>
+  
+  <!-- Title -->
+  <text x="800" y="45" text-anchor="middle" font-family="Arial, sans-serif" font-size="32" font-weight="bold" fill="#1a1a2e">ESP32-P4 Voice AI Architecture</text>
+  
+  <!-- Legend Box -->
+  <rect x="50" y="70" width="500" height="90" rx="8" fill="#fff" stroke="#ddd" stroke-width="1"/>
+  <text x="65" y="95" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#333">Path Types</text>
+  <line x1="65" y1="115" x2="115" y2="115" stroke="#333" stroke-width="3"/>
+  <text x="125" y="120" font-family="Arial, sans-serif" font-size="12" fill="#333">Voice (오디오 경로)</text>
+  <line x1="65" y1="140" x2="115" y2="140" stroke="#ff9f43" stroke-width="3" stroke-dasharray="6,3"/>
+  <text x="125" y="145" font-family="Arial, sans-serif" font-size="12" fill="#ff9f43">Text - Board (보드 텍스트, 다이렉트)</text>
+  <line x1="380" y1="140" x2="430" y2="140" stroke="#a29bfe" stroke-width="3"/>
+  <text x="440" y="145" font-family="Arial, sans-serif" font-size="12" fill="#a29bfe">Text - Desktop</text>
+  
+  <!-- ===== ROW 1: Clients (y=190) ===== -->
+  
+  <!-- Hermes Desktop -->
+  <rect x="50" y="190" width="260" height="120" rx="12" fill="#a29bfe" stroke="#2d2d2d" stroke-width="2"/>
+  <text x="180" y="225" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#1a1a2e">Hermes Desktop</text>
+  <text x="180" y="248" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#333">(Windows)</text>
+  <text x="75" y="275" font-family="Arial, sans-serif" font-size="11" fill="#333">• Text input/output</text>
+  <text x="75" y="295" font-family="Arial, sans-serif" font-size="11" fill="#333">• Gateway 직접 연결</text>
+  
+  <!-- ===== ROW 2: ESP32 Board (y=400) ===== -->
+  
+  <rect x="50" y="400" width="260" height="200" rx="12" fill="#4ecca3" stroke="#2d2d2d" stroke-width="2"/>
+  <text x="180" y="435" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#1a1a2e">ESP32-P4 Board</text>
+  <text x="75" y="465" font-family="Arial, sans-serif" font-size="11" fill="#333">• Dual Microphones</text>
+  <text x="75" y="485" font-family="Arial, sans-serif" font-size="11" fill="#333">• Speaker Output</text>
+  <text x="75" y="505" font-family="Arial, sans-serif" font-size="11" fill="#333">• ES7210 Echo Cancellation</text>
+  <text x="75" y="525" font-family="Arial, sans-serif" font-size="11" fill="#333">• ES8311 Audio Codec</text>
+  <text x="75" y="545" font-family="Arial, sans-serif" font-size="11" fill="#333">• JD9365 LCD (8")</text>
+  <text x="75" y="575" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#ff9f43">• Voice + Text 지원</text>
+  
+  <!-- ===== ROW 3: Proxy Server (y=400) ===== -->
+  
+  <rect x="450" y="400" width="280" height="200" rx="12" fill="#45b7d1" stroke="#2d2d2d" stroke-width="2"/>
+  <text x="590" y="435" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#1a1a2e">Proxy Server</text>
+  <text x="590" y="458" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#333">(GB10 - FastAPI)</text>
+  <text x="475" y="485" font-family="Arial, sans-serif" font-size="11" fill="#333">• STT/TTS 함수 호출</text>
+  <text x="475" y="505" font-family="Arial, sans-serif" font-size="11" fill="#333">• Gateway 중계 (esp32-voice)</text>
+  <text x="475" y="525" font-family="Arial, sans-serif" font-size="11" fill="#333">• 오디오 포맷 변환</text>
+  <text x="475" y="545" font-family="Arial, sans-serif" font-size="11" fill="#333">• 에러 처리, 로깅</text>
+  <text x="475" y="575" font-family="Arial, sans-serif" font-size="11" fill="#333">• HTTP POST (current)</text>
+  
+  <!-- ===== ROW 4: Gateway (y=400) ===== -->
+  
+  <rect x="880" y="400" width="280" height="200" rx="12" fill="#feca57" stroke="#2d2d2d" stroke-width="2"/>
+  <text x="1020" y="435" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#1a1a2e">Hermes Gateway</text>
+  <text x="1020" y="458" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#333">(GB10)</text>
+  <text x="905" y="485" font-family="Arial, sans-serif" font-size="11" fill="#333">• :9119 (default 프로필)</text>
+  <text x="905" y="505" font-family="Arial, sans-serif" font-size="11" fill="#333">• :9120 (esp32-voice 프로필)</text>
+  <text x="905" y="525" font-family="Arial, sans-serif" font-size="11" fill="#333">• Agent 기능, 도구, 기억</text>
+  <text x="905" y="545" font-family="Arial, sans-serif" font-size="11" fill="#333">• 세션 지속</text>
+  
+  <!-- ===== ROW 5: Services (y=700) ===== -->
+  
+  <!-- STT -->
+  <rect x="450" y="700" width="280" height="130" rx="12" fill="#96ceb4" stroke="#2d2d2d" stroke-width="2"/>
+  <text x="590" y="735" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#1a1a2e">STT Service</text>
+  <text x="590" y="758" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#333">Cohere Transcribe Nano (450M)</text>
+  <text x="475" y="785" font-family="Arial, sans-serif" font-size="11" fill="#333">• 오디오 → 텍스트 (한국어 포함)</text>
+  <text x="475" y="805" font-family="Arial, sans-serif" font-size="11" fill="#333">• Transformers, ~1GB RAM</text>
+  
+  <!-- TTS -->
+  <rect x="50" y="700" width="260" height="130" rx="12" fill="#ff9ff3" stroke="#2d2d2d" stroke-width="2"/>
+  <text x="180" y="735" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#1a1a2e">TTS Service</text>
+  <text x="180" y="758" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#333">MOSS-TTS-Nano (100M)</text>
+  <text x="75" y="785" font-family="Arial, sans-serif" font-size="11" fill="#333">• 텍스트 → 음성 (한국어)</text>
+  <text x="75" y="805" font-family="Arial, sans-serif" font-size="11" fill="#333">• 로컬 모듈, ~0.8GB RAM</text>
+  
+  <!-- LLM -->
+  <rect x="1290" y="400" width="260" height="200" rx="12" fill="#ee5a6f" stroke="#2d2d2d" stroke-width="2"/>
+  <text x="1420" y="435" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#fff">LLM</text>
+  <text x="1420" y="458" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#fff">Qwen4-35B (port 8004)</text>
+  <text x="1315" y="485" font-family="Arial, sans-serif" font-size="11" fill="#fff">• vLLM 서버</text>
+  <text x="1315" y="505" font-family="Arial, sans-serif" font-size="11" fill="#fff">• FP8 양자화</text>
+  <text x="1315" y="525" font-family="Arial, sans-serif" font-size="11" fill="#fff">• 유휴 ~7GB</text>
+  
+  <!-- ===== ARROWS ===== -->
+  
+  <!-- Desktop → Gateway ( purple direct) -->
+  <path d="M 310 250 Q 600 250 880 440" fill="none" stroke="#a29bfe" stroke-width="3" marker-end="url(#arrowhead-purple)"/>
+  <text x="600" y="240" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#a29bfe">Text - Desktop 다이렉트</text>
+  
+  <!-- Board → Proxy (Audio) -->
+  <line x1="310" y1="470" x2="450" y2="470" stroke="#333" stroke-width="3" marker-end="url(#arrowhead)"/>
+  <text x="380" y="460" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#333">Audio</text>
+  
+  <!-- Board → Gateway (Text direct, orange dashed) -->
+  <path d="M 310 560 Q 600 640 880 560" fill="none" stroke="#ff9f43" stroke-width="3" stroke-dasharray="8,4" marker-end="url(#arrowhead-orange)"/>
+  <text x="590" y="655" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#ff9f43">Text - Board 다이렉트</text>
+  <text x="590" y="672" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#ff9f43">(Proxy 거치지 않음)</text>
+  
+  <!-- Proxy ↔ Gateway -->
+  <line x1="730" y1="480" x2="880" y2="480" stroke="#333" stroke-width="3" marker-end="url(#arrowhead)"/>
+  <text x="805" y="470" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#333">Text 요청</text>
+  <line x1="880" y1="520" x2="730" y2="520" stroke="#333" stroke-width="3" marker-end="url(#arrowhead)"/>
+  <text x="805" y="540" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#333">Text 응답</text>
+  
+  <!-- Proxy → STT -->
+  <line x1="590" y1="600" x2="590" y2="700" stroke="#333" stroke-width="3" marker-end="url(#arrowhead)"/>
+  <text x="605" y="655" font-family="Arial, sans-serif" font-size="11" fill="#333">Audio</text>
+  
+  <!-- STT → Proxy (return, offset) -->
+  <line x1="640" y1="700" x2="640" y2="600" stroke="#333" stroke-width="3" marker-end="url(#arrowhead)"/>
+  <text x="690" y="655" font-family="Arial, sans-serif" font-size="11" fill="#333">Text</text>
+  
+  <!-- Proxy → TTS -->
+  <line x1="450" y1="560" x2="310" y2="700" stroke="#333" stroke-width="3" marker-end="url(#arrowhead)"/>
+  <text x="330" y="620" font-family="Arial, sans-serif" font-size="11" fill="#333">Text</text>
+  
+  <!-- TTS → Board (Audio) -->
+  <line x1="180" y1="700" x2="180" y2="600" stroke="#333" stroke-width="3" marker-end="url(#arrowhead)"/>
+  <text x="200" y="655" font-family="Arial, sans-serif" font-size="11" fill="#333">Audio 응답</text>
+  
+  <!-- Gateway → LLM -->
+  <line x1="1160" y1="480" x2="1290" y2="480" stroke="#333" stroke-width="3" marker-end="url(#arrowhead)"/>
+  <text x="1225" y="470" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#333">호출</text>
+  <line x1="1290" y1="520" x2="1160" y2="520" stroke="#333" stroke-width="3" marker-end="url(#arrowhead)"/>
+  <text x="1225" y="540" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#333">응답</text>
+  
+  <!-- Data Flow Notes -->
+  <rect x="880" y="700" width="670" height="180" rx="10" fill="#fff" stroke="#ddd" stroke-width="1"/>
+  <text x="900" y="730" font-family="Arial, sans-serif" font-size="15" font-weight="bold" fill="#333">Data Flow</text>
+  
+  <text x="900" y="760" font-family="Arial, sans-serif" font-size="12" fill="#333">Voice: 보드 → Proxy → STT → Proxy → Gateway → LLM → Proxy → TTS → Proxy → 보드</text>
+  
+  <text x="900" y="790" font-family="Arial, sans-serif" font-size="12" fill="#ff9f43">Text (Board): 보드 → Gateway 다이렉트 (:9120 esp32-voice 프로필)</text>
+  
+  <text x="900" y="815" font-family="Arial, sans-serif" font-size="12" fill="#a29bfe">Text (Desktop): Desktop → Gateway 다이렉트 (:9119 default 프로필)</text>
+  
+  <text x="900" y="845" font-family="Arial, sans-serif" font-size="11" fill="#777">모든 서비스는 GB10 (192.168.219.115)에 호스팅 - LAN 배포</text>
+  <text x="900" y="865" font-family="Arial, sans-serif" font-size="11" fill="#777">예상 지연: 1-3초 (음성 대화)</text>
+  
+  <!-- Footer -->
+  <text x="800" y="960" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#999">ESP32-P4 Voice AI Project Architecture v2.1 - 2026-12-08</text>
+</svg>

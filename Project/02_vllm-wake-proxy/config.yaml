@@ -1,0 +1,40 @@
+# vllm-wake-proxy config — AI TOP Atom (DGX Spark, GB10)
+# Created: 2026-12-04 (split from vllm-monitor)
+# R&R: transparent TCP wake-proxy — auto-loads vLLM containers on first
+#      client bytes. The ONLY component that wakes models.
+
+wake_timeout_sec: 600      # max seconds to wait for model load on wake
+docker_timeout_sec: 30     # docker command timeout
+http_timeout_sec: 6        # /health probe timeout
+log_level: INFO
+log_max_bytes: 1048576
+log_backup_count: 3
+
+# port         = public (clients: Hermes/Cherry) — owned by the wake proxy
+# backend_port = real vLLM bind (127.0.0.1) — the launch scripts use these
+servers:
+  - port: 8000
+    backend_port: 8100
+    label: qwen3.8-27b
+    container: vllm-spark-128gb-qwen38-27b
+    launch: ~/scripts/sync-vllm-spark-128gb-qwen38-27b.sh
+  - port: 8001
+    backend_port: 8102
+    label: qwen3.8-27b-fp8
+    container: vllm-spark-128gb-qwen38-fp8
+    launch: ~/scripts/sync-vllm-spark-128gb-qwen38-fp8.sh
+  - port: 8002
+    backend_port: 8101
+    label: gemma4-e4b
+    container: vllm-spark-128gb-gemma4-e4b
+    launch: ~/scripts/sync-vllm-spark-128gb-gemma4-e4b.sh
+  - port: 8003
+    backend_port: 8103
+    label: qwen3.8-flash-next
+    container: vllm-spark-128gb-qwen38-flash-next
+    launch: ~/scripts/sync-vllm-spark-128gb-qwen38-flash-next.sh
+  - port: 8004
+    backend_port: 8104
+    label: qwen4-35b-a3b-fp8
+    container: vllm-spark-128gb-qwen4-35b
+    launch: ~/scripts/sync-vllm-spark-128gb-qwen4-35b.sh

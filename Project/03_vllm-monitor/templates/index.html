@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>vLLM-monitor — Status Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { background-color: #0f172a; color: #f8fafc; font-family: 'Inter', system-ui, sans-serif; }
+        .card { background-color: #1e293b; border: 1px solid #334155; border-radius: 0.75rem; padding: 1.25rem; }
+        .status-pulse { width: 10px; height: 10px; border-radius: 50%; background-color: #22c55e; display: inline-block; margin-right: 0.5rem; animation: pulse 2s infinite; }
+        .status-off { background-color: #ef4444 !important; animation: none; }
+        @keyframes pulse { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); } 70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
+        #servers { scrollbar-width: thin; scrollbar-color: #334155 transparent; }
+        #servers::-webkit-scrollbar { width: 8px; }
+        #servers::-webkit-scrollbar-thumb { background: #334155; border-radius: 8px; }
+    </style>
+</head>
+<body class="p-8 h-screen overflow-hidden flex flex-col">
+    <!-- DOWN banner (hidden while up) -->
+    <div id="down-banner" class="max-w-[1600px] mx-auto mb-6 hidden">
+        <div class="bg-red-950/60 border border-red-700 rounded-lg px-4 py-3 text-red-200">
+            <span class="font-bold">⚠ vLLM-monitor unreachable</span>
+            <span id="down-reason" class="ml-2 text-red-300/80 text-sm"></span>
+        </div>
+    </div>
+
+    <div class="max-w-[1600px] mx-auto w-full flex-1 min-h-0 flex flex-col">
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-6 shrink-0">
+            <div>
+                <h1 class="text-4xl font-bold text-white">vLLM-monitor</h1>
+                <p class="text-slate-400 mt-2">
+                    <span id="status-dot" class="status-pulse"></span>
+                    <span id="status-text">connected to 192.168.219.115</span>
+                    <span id="srvcount-badge" class="ml-3 text-xs bg-slate-800 border border-slate-700 rounded px-2 py-0.5 text-slate-400"></span>
+                </p>
+            </div>
+            <div class="flex items-center gap-6">
+                <!-- External fan (ESP32 report) -->
+                <div class="text-right">
+                    <p class="text-sm text-slate-500">External Fan</p>
+                    <p class="text-lg font-mono text-slate-300">
+                        <span id="fan-dot" class="inline-block w-3 h-3 rounded-full align-middle mr-2"
+                              style="background:#475569"></span>
+                        <span id="fan-rpm">--</span>
+                    </p>
+                </div>
+                <div class="w-px h-8 bg-slate-700/60"></div>
+                <div class="text-right">
+                    <p class="text-sm text-slate-500">Last Updated</p>
+                    <p class="text-lg font-mono text-blue-400">{{ app_mtime }}</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- Top block (fixed, never scrolls) -->
+        <div class="shrink-0 pb-4">
+        <!-- Row 1: system cards (CPU · GPU · Memory · Storage in one row) -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+            <!-- CPU -->
+            <div class="card">
+                <h2 class="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-3">CPU</h2>
+                <div class="mt-3 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                    <div id="cpu-bar" class="h-full bg-blue-400 transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <div class="mt-3 space-y-2">
+                    <div class="flex justify-between items-baseline">
+                        <span class="text-slate-500 text-xs">Used</span>
+                        <span id="cpu-pct" class="text-xl font-bold text-white font-mono">--%</span>
+                    </div>
+                    <div class="flex justify-between items-baseline">
+                        <span class="text-slate-500 text-xs">Temp</span>
+                        <span id="cpu-temp" class="text-xl font-bold text-white font-mono">--</span>
+                    </div>
+                    <div class="flex justify-between items-baseline border-t border-slate-700/50 pt-2">
+                        <span class="text-slate-400 text-xs">Cores</span>
+                        <span id="cpu-cores" class="text-xl font-bold text-slate-300 font-mono">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- GPU -->
+            <div class="card">
+                <h2 class="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-3">GPU</h2>
+                <div class="mt-3 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                    <div id="gpu-bar" class="h-full bg-red-400 transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <div class="mt-3 space-y-2">
+                    <div class="flex justify-between items-baseline">
+                        <span class="text-slate-500 text-xs">Used</span>
+                        <span id="gpu-pct" class="text-xl font-bold text-white font-mono">--%</span>
+                    </div>
+                    <div class="flex justify-between items-baseline">
+                        <span class="text-slate-500 text-xs">Temp</span>
+                        <span id="gpu-temp" class="text-xl font-bold text-white font-mono">--</span>
+                    </div>
+                    <div class="flex justify-between items-baseline border-t border-slate-700/50 pt-2">
+                        <span class="text-slate-400 text-xs">Power</span>
+                        <span id="gpu-power" class="text-xl font-bold text-slate-300 font-mono">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RAM (GB10 shared/unified memory) -->
+            <div class="card">
+                <div class="flex items-center gap-3 mb-1">
+                    <h2 class="text-slate-400 text-xs font-semibold uppercase tracking-wider">RAM</h2>
+                    <p class="text-slate-500 text-xs">shared (unified)</p>
+                </div>
+                <div class="mt-3 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                    <div id="ram-bar" class="h-full bg-emerald-400 transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <div class="mt-3 space-y-2">
+                    <div class="flex justify-between items-baseline">
+                        <span class="text-slate-500 text-xs">Used</span>
+                        <span id="ram-used" class="text-xl font-bold text-white font-mono">--</span>
+                    </div>
+                    <div class="flex justify-between items-baseline">
+                        <span class="text-slate-500 text-xs">Free</span>
+                        <span id="ram-free" class="text-xl font-bold text-white font-mono">--</span>
+                    </div>
+                    <div class="flex justify-between items-baseline border-t border-slate-700/50 pt-2">
+                        <span class="text-slate-400 text-xs">Total</span>
+                        <span id="ram-total" class="text-xl font-bold text-slate-300 font-mono">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Storage -->
+            <div class="card">
+                <h2 class="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-3">Storage</h2>
+                <div class="mt-3 h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                    <div id="storage-bar" class="h-full bg-amber-400 transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <div class="mt-3 space-y-2">
+                    <div class="flex justify-between items-baseline">
+                        <span class="text-slate-500 text-xs">Used</span>
+                        <span id="storage-used" class="text-xl font-bold text-white font-mono">--</span>
+                    </div>
+                    <div class="flex justify-between items-baseline">
+                        <span class="text-slate-500 text-xs">Free</span>
+                        <span id="storage-free" class="text-xl font-bold text-white font-mono">--</span>
+                    </div>
+                    <div class="flex justify-between items-baseline border-t border-slate-700/50 pt-2">
+                        <span class="text-slate-400 text-xs">Total</span>
+                        <span id="storage-total" class="text-xl font-bold text-slate-300 font-mono">--</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Row 2: Trend chart -->
+        <div class="card">
+            <h2 class="text-lg font-bold text-white mb-3">Trend (CPU % · GPU % · RAM GB)</h2>
+            <div class="h-44"><canvas id="trend-chart"></canvas></div>
+        </div>
+        </div>
+
+        <!-- Server cards + profiles: the ONLY scrollable area (internal scroll, fills remaining height) -->
+        <div id="servers" class="grid grid-cols-1 md:grid-cols-3 gap-6 flex-1 min-h-0 overflow-y-auto pr-2 content-start"></div>
+
+        <p class="text-slate-500 text-sm text-center mt-6 shrink-0">vLLM container monitor · auto-refresh 2s · one port per model</p>
+    </div>
+
+    <script>
+    const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const fmt = (n, d=1) => n == null ? '--' : Number(n).toFixed(d).replace(/\.0$/,'');
+
+    // Typical model loading times (seconds) per port — from observed wake durations
+    const LOAD_EST = { 8000: 330, 8001: 240, 8002: 270 };
+
+    let chart;
+    function initChart() {
+        const ctx = document.getElementById('trend-chart');
+        chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    { label: 'CPU %',   data: [], borderColor: '#60a5fa', backgroundColor: 'rgba(96,165,250,0.12)', yAxisID: 'y', tension: 0.25, pointRadius: 0 },
+                    { label: 'GPU %',   data: [], borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.12)',  yAxisID: 'y', tension: 0.25, pointRadius: 0 },
+                    { label: 'RAM GB',  data: [], borderColor: '#34d399', backgroundColor: 'rgba(52,211,153,0.12)', yAxisID: 'y1', tension: 0.25, pointRadius: 0 },
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false, animation: false,
+                plugins: { legend: { labels: { color: '#94a3b8' } } },
+                scales: {
+                    x:  { ticks: { color: '#64748b', maxTicksLimit: 8 }, grid: { color: '#1e293b' } },
+                    y:  { position: 'left',  min: 0, max: 100, ticks: { color: '#ffffff' }, grid: { color: '#1e293b' } },
+                    y1: { position: 'right', min: 0, max: 128, ticks: { color: '#34d399' }, grid: { drawOnChartArea: false } }
+                }
+            }
+        });
+    }
+
+    function loadChart() {
+        fetch('/api/history').then(r => { if (!r.ok) return null; return r.json(); })
+            .then(items => {
+                if (!items || !items.length) return;
+                const fmtT = (t) => new Date(t * 1000).toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
+                chart.data.labels = items.map(i => fmtT(i.t));
+                chart.data.datasets[0].data = items.map(i => i.cpu || 0);
+                chart.data.datasets[1].data = items.map(i => i.util || 0);
+                chart.data.datasets[2].data = items.map(i => i.ram || 0);
+                chart.update('none');
+            }).catch(() => {});
+    }
+
+    // Single state pill (replaces the old 4-step stepper):
+    //   Unloaded = stopped (container down, model not loaded)
+    //   Loading  = loading (model loading — show elapsed + estimate)
+    //   Idle     = idle (model loaded, no active request)
+    //   Busy     = busy (inference in flight)
+    //   down     = crash — shown as "DOWN"
+    function statePill(s) {
+        const st = s.status || 'stopped';
+        const estSec = LOAD_EST[s.port];
+        const estStr = estSec ? `~${estSec}s` : '';
+        const cfg = {
+            stopped: { txt: 'Unloaded',    cls: 'bg-slate-800 text-slate-400' },
+            loading: { txt: `Loading ${s.loading_sec != null ? Math.round(s.loading_sec)+'s' : ''}${estStr ? ' / '+estStr : ''}`, cls: 'bg-amber-500/20 text-amber-300' },
+            idle:    { txt: 'Idle',        cls: 'bg-green-500/20 text-green-300' },
+            busy:    { txt: 'Busy',        cls: 'bg-red-500/20 text-red-300' },
+            down:    { txt: 'Down',        cls: 'bg-red-500/20 text-red-300' },
+        }[st] || { txt: st.toUpperCase(), cls: 'bg-slate-800 text-slate-500' };
+        return `<span class="px-2.5 py-1 rounded-full text-xs font-bold ${cfg.cls}">${cfg.txt}</span>`;
+    }
+
+    function serverCard(s) {
+        // model name only (repo path) — basename
+        const modelName = s.model ? s.model.split('/').pop() : '— model unknown —';
+        // Stopped/hidden stats when the container is not serving.
+        const showStats = s.status === 'busy' || s.status === 'idle';
+
+        // KV cache usage bar (vLLM kv_cache_usage_perc, scaled to total GiB)
+        let kvHtml = '';
+        if (showStats && s.kv_cache_pct != null) {
+            const pct = Math.min(100, Math.max(0, s.kv_cache_pct));
+            const kvLabel = (s.kv_cache_gib != null && s.kv_cache_used_gib != null)
+                ? `${fmt(s.kv_cache_used_gib, 2)} / ${fmt(s.kv_cache_gib, 2)} GiB`
+                : '';
+            kvHtml = `<div class="mt-4">
+                <div class="flex justify-between text-xs text-slate-500 mb-1">
+                    <span>KV CACHE</span><span class="font-mono text-slate-300">${kvLabel}</span>
+                </div>
+                <div class="h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                    <div class="h-full ${pct > 90 ? 'bg-red-400' : 'bg-purple-400'} transition-all duration-500" style="width:${pct}%"></div>
+                </div>
+            </div>`;
+        }
+
+        let statsHtml = '';
+        if (showStats) {
+            // 3-column: Running · Decode · Waiting
+            statsHtml += `<div class="grid grid-cols-3 gap-3 text-center">
+                <div>
+                    <p class="text-slate-500 text-xs uppercase tracking-wider">Running</p>
+                    <div class="my-1 flex items-baseline justify-center gap-1.5">
+                        <p class="text-3xl font-mono font-bold ${s.running > 0 ? 'text-red-300' : 'text-white'}">${s.running || 0}</p>
+                        <span class="text-sm text-slate-400 font-mono">req</span>
+                    </div>
+                    <p class="text-slate-500 text-xs">in flight</p>
+                </div>
+                <div>
+                    <p class="text-slate-500 text-xs uppercase tracking-wider">Decode</p>
+                    <div class="my-1 flex items-baseline justify-center gap-1.5">
+                        <p class="text-3xl font-mono font-bold text-white">${fmt(s.decode_tps, 1)}</p>
+                        <span class="text-sm text-slate-400 font-mono">t/s</span>
+                    </div>
+                    <p class="text-slate-500 text-xs">5s window</p>
+                </div>
+                <div>
+                    <p class="text-slate-500 text-xs uppercase tracking-wider">Waiting</p>
+                    <div class="my-1 flex items-baseline justify-center gap-1.5">
+                        <p class="text-3xl font-mono font-bold ${s.waiting > 0 ? 'text-amber-300' : 'text-white'}">${s.waiting || 0}</p>
+                        <span class="text-sm text-slate-400 font-mono">req</span>
+                    </div>
+                    <p class="text-slate-500 text-xs">queued</p>
+                </div>
+            </div>`;
+        }
+
+        // Recent-request line (prefill tps + pcache hit rate only)
+        if (showStats && (s.prefill_tps != null || s.pc_hit_pct != null)) {
+            const parts = [];
+            if (s.prefill_tps != null) parts.push(`prefill ${fmt(s.prefill_tps,0)} t/s`);
+            if (s.pc_hit_pct != null)  parts.push(`pcache ${fmt(s.pc_hit_pct,0)}%`);
+            statsHtml += `<div class="flex justify-between items-center gap-2 text-sm border-t border-slate-700/50 pt-3 mt-3">
+                <span class="text-slate-500">latency: <span class="font-mono text-slate-300">${parts.join(' · ')}</span></span>
+            </div>`;
+        }
+
+        let warnHtml = '';
+        if (s.status === 'down') {
+            warnHtml += `<div class="mt-3 text-sm text-red-400">⚠ container not running${s.container_exit_code != null ? ` (exit ${s.container_exit_code})` : ''}</div>`;
+        }
+        if (s.hang) {
+            warnHtml += `<div class="text-sm text-red-400 font-semibold">⚠ hang — requests in flight but no token growth for 30s+</div>`;
+        }
+        if (s.error && s.status !== 'stopped') {
+            warnHtml += `<div class="text-xs text-red-400">err: ${escapeHtml(s.error)}</div>`;
+        }
+
+        const loaded = s.status === 'busy' || s.status === 'idle' || s.status === 'loading';
+        // Port + model name turn blue when the model is loaded (idle/busy)
+        const nameColor = (s.status === 'idle' || s.status === 'busy') ? 'text-blue-400' : 'text-white';
+
+        // Memory + KV% line (KV% right-aligned to sit under the bar's right edge)
+        let memHtml = '';
+        if (s.mem_est_gb != null || (showStats && s.kv_cache_pct != null)) {
+            const memPart = s.mem_est_gb != null ? `mem: ~${fmt(s.mem_est_gb, 0)} GB` : '';
+            const kvPart = (showStats && s.kv_cache_pct != null) ? `kv: ${fmt(s.kv_cache_pct, 1)}%` : '';
+            memHtml = `<div class="mt-2 flex justify-between text-xs text-slate-500">
+                <span>${memPart}</span>
+                <span class="font-mono text-slate-300">${kvPart}</span>
+            </div>`;
+        }
+
+        return `<div class="card">
+            <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-xl font-bold font-mono ${nameColor}">${escapeHtml(s.port)}</span>
+                    <span class="text-slate-400 text-sm">vLLM</span>
+                    <span class="text-lg font-bold font-mono truncate max-w-[420px] ${nameColor}" title="${escapeHtml(s.model || '')}">${escapeHtml(modelName)}</span>
+                </div>
+                ${statePill(s)}
+            </div>
+            <div class="mt-1 mb-2 flex items-center gap-4">
+                <button onclick="forceUnload(${s.port}, this)" class="text-xs font-bold transition-colors ${
+                    loaded ? 'text-red-400 hover:text-red-300' : 'text-slate-600'
+                }">↓ Unload</button>
+                <button onclick="startServer(${s.port}, this)" class="text-xs font-bold transition-colors ${
+                    loaded ? 'text-slate-600' : 'text-green-400 hover:text-green-300'
+                }">↑ Start</button>
+            </div>
+            <div class="mt-4">${statsHtml || '<p class="text-slate-500 text-sm">—</p>'}</div>
+            ${kvHtml}
+            ${memHtml}
+            ${warnHtml}
+        </div>`;
+    }
+
+    async function forceUnload(port, btn) {
+        btn.textContent = '...'; btn.disabled = true;
+        try {
+            const r = await fetch('/api/unload', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({port: port})
+            });
+            const j = await r.json();
+            btn.textContent = j.status === 'ok' ? '✓ unloaded' : '✗ failed';
+            setTimeout(() => { btn.textContent = '↓ Unload'; btn.disabled = false; }, 3000);
+        } catch(e) {
+            btn.textContent = '✗ failed';
+            setTimeout(() => { btn.textContent = '↓ Unload'; btn.disabled = false; }, 3000);
+        }
+    }
+
+    async function startServer(port, btn) {
+        btn.textContent = '...'; btn.disabled = true;
+        try {
+            const r = await fetch('/api/start', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({port: port})
+            });
+            const j = await r.json();
+            btn.textContent = j.status === 'ok' ? '✓ starting…' : '✗ failed';
+            setTimeout(() => { btn.textContent = '↑ Start'; btn.disabled = false; }, 3000);
+        } catch(e) {
+            btn.textContent = '✗ failed';
+            setTimeout(() => { btn.textContent = '↑ Start'; btn.disabled = false; }, 3000);
+        }
+    }
+
+    // ── Profiles panel ──────────────────────────────────────────────────────
+    function profilesCard(data) {
+        const dotCls = {
+            busy:    'bg-red-400',
+            idle:    'bg-green-400',
+            loading: 'bg-amber-400',
+            stopped: 'bg-slate-500',
+            down:    'bg-red-500',
+        };
+        const rows = (data.profiles || []).map(p => {
+            const dot = dotCls[p.server_status] || 'bg-slate-600';
+            const badge = {
+                armed:      '<span class="text-green-400 text-xs font-bold">auto-load armed</span>',
+                unmapped:   '<span class="text-slate-500 text-xs">unmapped</span>',
+            }[p.autolo] || '';
+            return `<tr class="border-t border-slate-700/50">
+                <td class="py-2 pr-4 text-sm font-bold text-white">${escapeHtml(p.name)}</td>
+                <td class="py-2 pr-4 text-sm font-mono text-slate-300 truncate max-w-[300px]" title="${escapeHtml(p.model || '')}">${escapeHtml((p.model || '—').split('/').pop())}</td>
+                <td class="py-2 pr-4 text-sm font-mono text-slate-400">${p.port != null ? p.port : '—'}</td>
+                <td class="py-2 pr-4 text-sm">
+                    <span class="inline-block w-2.5 h-2.5 rounded-full mr-2" style="background:${dot}"></span>
+                    <span class="text-slate-400">${p.server_status || '?'}</span>
+                </td>
+                <td class="py-2">${badge}</td>
+            </tr>`;
+        }).join('');
+        return `<div class="card">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-white">Hermes Profiles <span class="text-slate-500 text-xs font-normal">— model per profile, auto-load</span></h2>
+                <span class="text-xs ${data.auto_load_enabled ? 'text-green-400' : 'text-slate-500'} font-bold">${data.auto_load_enabled ? 'AUTO-LOAD ON' : 'AUTO-LOAD OFF'}</span>
+            </div>
+            <table class="w-full mt-3"><tbody>${rows || '<tr><td class="py-2 text-sm text-slate-500">no profiles found</td></tr>'}</tbody></table>
+        </div>`;
+    }
+
+    async function updateDashboard() {
+        try {
+            // Health + header
+            const h = await (await fetch('/api/health')).json();
+            const up = h.status === 'ok';
+            const dot    = document.getElementById('status-dot');
+            const stxt   = document.getElementById('status-text');
+            const banner = document.getElementById('down-banner');
+
+            banner.classList.toggle('hidden', up);
+            if (!up) {
+                dot.classList.add('status-off');
+                stxt.textContent = 'vLLM-monitor unreachable';
+                document.getElementById('down-reason').textContent = h.error || 'unknown';
+            } else {
+                dot.classList.remove('status-off');
+                stxt.textContent = 'connected to 192.168.219.115';
+            }
+            document.getElementById('srvcount-badge').textContent = `${h.servers_up}/${h.servers_total} servers up`;
+
+            // System cards
+            const s = await (await fetch('/api/status')).json();
+            if (s && !s.error) {
+                const cpu  = s.cpu || {};
+                const gpu  = s.gpu || {};
+                const ram  = gpu.ram || {};
+                const stList = s.storage || [];
+                const stor = stList.find(x => x.mount === '/')
+                    || stList.reduce((a, b) => ((b.total_gb || 0) > (a.total_gb || 0) ? b : a), {});
+
+                // CPU
+                const cpuPct = cpu.util_pct;
+                document.getElementById('cpu-pct').textContent   = cpuPct != null ? Math.round(cpuPct) + '%' : '--%';
+                document.getElementById('cpu-bar').style.width   = (cpuPct || 0) + '%';
+                document.getElementById('cpu-temp').textContent  = cpu.temp_c != null ? cpu.temp_c.toFixed(1) + '°C' : '--';
+                document.getElementById('cpu-cores').textContent = cpu.cores || '--';
+
+                // GPU
+                const gpuPct = gpu.util_pct;
+                document.getElementById('gpu-pct').textContent   = gpuPct != null ? Math.round(gpuPct) + '%' : '--%';
+                document.getElementById('gpu-bar').style.width   = (gpuPct || 0) + '%';
+                document.getElementById('gpu-temp').textContent  = gpu.temp_c != null ? gpu.temp_c.toFixed(1) + '°C' : '--';
+                document.getElementById('gpu-power').textContent = gpu.power_w != null ? gpu.power_w.toFixed(0) + ' W' : '--';
+
+                // RAM
+                const ramUsed  = ram.used_gb;
+                const ramFree  = ram.available_gb;
+                const ramTotal = ram.total_gb;
+                document.getElementById('ram-used').textContent  = ramUsed  != null ? ramUsed.toFixed(2)  + ' GB' : '--';
+                document.getElementById('ram-free').textContent  = ramFree  != null ? ramFree.toFixed(2)  + ' GB' : '--';
+                document.getElementById('ram-total').textContent = ramTotal != null ? ramTotal.toFixed(2) + ' GB' : '--';
+                document.getElementById('ram-bar').style.width   = (ramUsed != null && ramTotal) ? Math.min(100, Math.max(0, 100 * ramUsed / ramTotal)) + '%' : '0%';
+
+                // Storage
+                const stUsed  = stor.used_gb;
+                const stTotal = stor.total_gb;
+                const stFree  = (stUsed != null && stTotal != null) ? stTotal - stUsed : null;
+                document.getElementById('storage-used').textContent  = stUsed  != null ? stUsed.toFixed(2)  + ' GB' : '--';
+                document.getElementById('storage-free').textContent  = stFree  != null ? stFree.toFixed(2)  + ' GB' : '--';
+                document.getElementById('storage-total').textContent = stTotal != null ? stTotal.toFixed(2) + ' GB' : '--';
+                document.getElementById('storage-bar').style.width   = (stUsed != null && stTotal) ? Math.min(100, Math.max(0, 100 * stUsed / stTotal)) + '%' : '0%';
+            }
+        } catch (e) {
+            console.error('status update failed', e);
+            document.getElementById('status-text').textContent = 'dashboard fetch failed';
+            document.getElementById('status-dot').classList.add('status-off');
+        }
+
+        // Server cards (+ profiles panel appended — innerHTML replaces content)
+        try {
+            const data = await (await fetch('/api/servers')).json();
+            let list = data.servers || (Array.isArray(data) ? data : []);
+            // Sort: loaded (busy/idle) first, then by port number
+            list.sort((a, b) => {
+                const aLoaded = a.status === 'busy' || a.status === 'idle';
+                const bLoaded = b.status === 'busy' || b.status === 'idle';
+                if (aLoaded && !bLoaded) return -1;
+                if (!aLoaded && bLoaded) return 1;
+                return a.port - b.port;
+            });
+            const el = document.getElementById('servers');
+            const profileHtml = profilesCardHtml
+                ? profilesCardHtml.replace(/^<div class="card">/, '<div class="card col-span-full">')
+                : '';
+            el.innerHTML = list.length
+                ? list.map(serverCard).join('') + profileHtml
+                : '<div class="card col-span-full"><p class="text-slate-500">sampling servers… (wait 3s)</p></div>'
+                + profileHtml;
+        } catch (e) { /* ignore */ }
+    }
+
+    async function updateFan() {
+        try {
+            const f = await (await fetch('/api/external-fan')).json();
+            const dot = document.getElementById('fan-dot');
+            const rpmEl = document.getElementById('fan-rpm');
+            if (f.online && f.led_rgb && f.led_rgb.length === 3) {
+                const [r, g, b] = f.led_rgb;
+                dot.style.background = `rgb(${r},${g},${b})`;
+                dot.style.boxShadow = `0 0 8px rgba(${r},${g},${b},0.7)`;
+            } else {
+                dot.style.background = '#475569';
+                dot.style.boxShadow = 'none';
+            }
+            rpmEl.textContent = (f.fan_rpm != null) ? `${f.fan_rpm} RPM` : '--';
+        } catch (e) { /* fan endpoint down — keep last display */ }
+    }
+
+    // Profiles panel: rendered INTO #servers after the server cards (the
+    // dashboard update replaces innerHTML, so we append it there too).
+    let profilesCardHtml = '';
+
+    async function updateProfiles() {
+        try {
+            const data = await (await fetch('/api/profiles')).json();
+            profilesCardHtml = profilesCard(data);
+            // Re-inject immediately if a dashboard cycle isn't pending
+            document.getElementById('servers').insertAdjacentHTML('beforeend',
+                profilesCardHtml.replace(/^<div class="card">/, '<div class="card col-span-full">'));
+        } catch (e) { /* ignore */ }
+    }
+
+    initChart();
+    updateDashboard();
+    loadChart();
+    updateProfiles();
+    setInterval(updateDashboard, 2000);
+    setInterval(updateFan, 5000);
+    setInterval(updateProfiles, 5000);
+    setInterval(loadChart, 15000);
+    </script>
+</body>
+</html>

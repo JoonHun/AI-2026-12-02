@@ -1,0 +1,85 @@
+<mxfile host="app.diagrams.net" modified="2026-12-09T00:00:00.000Z" agent="hermes" version="24.0.0">
+  <diagram id="class-hierarchy" name="1-앱 클래스 계층">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="base" value="&lt;&lt;abstract&gt;&gt;&#10;base::App" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=40;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="400" y="40" width="280" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="base1" value="+ name: String&#10;+ config: Config" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;" vertex="1" parent="base"><mxGeometry y="40" width="280" height="36" as="geometry" /></mxCell>
+        <mxCell id="base2" value="+ run(): bool {abstract}&#10;+ back(): bool {abstract}&#10;+ close(): bool&#10;+ init(): bool&#10;+ deinit(): bool" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;" vertex="1" parent="base"><mxGeometry y="76" width="280" height="74" as="geometry" /></mxCell>
+        <mxCell id="base3" value="+ startRecordResource()&#10;+ stopRecordResource()" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;" vertex="1" parent="base"><mxGeometry y="150" width="280" height="40" as="geometry" /></mxCell>
+        <mxCell id="phone" value="&lt;&lt;abstract&gt;&gt;&#10;phone::App" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=40;horizontalStack=0;resizeParent=1;collapsible=0;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="400" y="320" width="280" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="phone1" value="- status_bar_visual_mode&#10;- navigation_bar_visual_mode&#10;- launcher_icon / launcher_page_index" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;" vertex="1" parent="phone"><mxGeometry y="40" width="280" height="56" as="geometry" /></mxCell>
+        <mxCell id="calc" value="Calculator" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;collapsible=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="160" y="520" width="280" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="calc1" value="- keyboard: lv_obj_t*&#10;- history_label: lv_obj_t*&#10;- formula_label: lv_obj_t*&#10;- result_label: lv_obj_t*" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;" vertex="1" parent="calc"><mxGeometry y="26" width="280" height="60" as="geometry" /></mxCell>
+        <mxCell id="calc2" value="+ run(): bool&#10;+ back(): bool&#10;+ requestInstance(): Calculator {static}&#10;- calculate(input): double" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;" vertex="1" parent="calc"><mxGeometry y="86" width="280" height="70" as="geometry" /></mxCell>
+        <mxCell id="myapp" value="MyNewApp (신규)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;collapsible=0;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="660" y="520" width="280" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="myapp1" value="+ run(): bool&#10;+ back(): bool" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;" vertex="1" parent="myapp"><mxGeometry y="26" width="280" height="50" as="geometry" /></mxCell>
+        <mxCell id="e1" style="endArrow=block;endFill=0;html=1;" edge="1" parent="1" source="phone" target="base"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e2" style="endArrow=block;endFill=0;html=1;" edge="1" parent="1" source="calc" target="phone"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e3" style="endArrow=block;endFill=0;html=1;" edge="1" parent="1" source="myapp" target="phone"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="system" name="2-시스템 구조">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="board" value="Board (components/board)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="80" width="240" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="phone2" value="Phone (brookesia_core)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="440" y="80" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="mgr" value="Manager" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="440" y="240" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="sheet" value="Stylesheet&#10;STYLESHEET_1280_800_DARK" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="440" y="400" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="boot" value="BootLoadingUi (main)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="240" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="apps" value="앱 (installApp)&#10;Calculator / Squareline / MusicPlayer / Camera /&#10;VideoPlayer / Settings / DrawPanel / SpecAnalyzer / AIChats" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="800" y="200" width="320" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="s1" value="디스플레이 준비 후 생성" style="endArrow=classic;html=1;" edge="1" parent="1" source="board" target="phone2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="s2" value="보유" style="endArrow=diamondThin;endFill=1;html=1;" edge="1" parent="1" source="phone2" target="mgr"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="s3" value="addStylesheet()" style="endArrow=classic;html=1;" edge="1" parent="1" source="mgr" target="sheet"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="s4" value="installApp()" style="endArrow=classic;html=1;" edge="1" parent="1" source="mgr" target="apps"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="s5" value="부팅 진행률" style="endArrow=classic;html=1;" edge="1" parent="1" source="boot" target="phone2"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="lifecycle" name="3-앱 생명주기">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="l0" value="" style="ellipse;fillColor=#666666;" vertex="1" parent="1"><mxGeometry x="60" y="140" width="30" height="30" as="geometry" /></mxCell>
+        <mxCell id="l1" value="Registered" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="160" y="120" width="160" height="70" as="geometry" /></mxCell>
+        <mxCell id="l2" value="Installed" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="400" y="120" width="160" height="70" as="geometry" /></mxCell>
+        <mxCell id="l3" value="Running" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="640" y="120" width="160" height="70" as="geometry" /></mxCell>
+        <mxCell id="l4" value="Paused" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1"><mxGeometry x="640" y="280" width="160" height="70" as="geometry" /></mxCell>
+        <mxCell id="l5" value="Closing" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1"><mxGeometry x="400" y="280" width="160" height="70" as="geometry" /></mxCell>
+        <mxCell id="le1" value="PLUGIN 등록 매크로" style="endArrow=classic;html=1;" edge="1" parent="1" source="l0" target="l1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="le2" value="main.cpp installApp()" style="endArrow=classic;html=1;" edge="1" parent="1" source="l1" target="l2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="le3" value="런처 클릭 → run()" style="endArrow=classic;html=1;" edge="1" parent="1" source="l2" target="l3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="le4" value="다른 앱 전환" style="endArrow=classic;html=1;" edge="1" parent="1" source="l3" target="l4"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="le5" value="resume()" style="endArrow=classic;html=1;exitX=0.75;exitY=0;entryX=0.75;entryY=1;" edge="1" parent="1" source="l4" target="l3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="le6" value="back()" style="endArrow=classic;html=1;exitX=0;exitY=0.5;" edge="1" parent="1" source="l3" target="l5"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="le7" value="close() + 자동 정리" style="endArrow=classic;html=1;" edge="1" parent="1" source="l5" target="l2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="lnote" value="run() 안에서 startRecordResource() ~ stopRecordResource()&#10;사이에 만든 화면/애니메이션/타이머는 종료 시 자동 정리" style="shape=note;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;align=left;spacing=8;" vertex="1" parent="1"><mxGeometry x="880" y="120" width="280" height="70" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
